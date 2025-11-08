@@ -3,7 +3,6 @@ import { lazy } from "react";
 import AboutPage from "@pages/about-page/AboutPage";
 import Tutorial from "@pages/tutorial-page/Tutorial";
 import AllTeachersPage from "@pages/all-teacher-page/AllTeachersPage";
-import TeacherTable from "@pages/all-teacher-page/TeacherTable";
 import CollegePage from "@pages/dashboard-page/components/CollegePage";
 import RoomPage from "@pages/room-page/RoomPage";
 import PageNotFound from "@pages/page-not-found/PageNotFound";
@@ -23,7 +22,6 @@ export default function CommonRoutes() {
       <Route path="/account" element={<AccountPage />} />
       <Route path="/schedules/:college_id" element={<ScheduleList />} />
       <Route path="/room-page" element={<RoomPage />} />
-      <Route path="/teacher-schedule/:teacher_id" element={<TeacherTable />} />
       <Route path="/teachers" element={<AllTeachersPage />} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/tutorial" element={<Tutorial />} />

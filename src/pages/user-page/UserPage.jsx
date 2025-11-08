@@ -316,14 +316,6 @@ export default function UserPage() {
                       ))}
                     </div>
                   )}
-
-                  {/* {viewMode === "list" && (
-                    <div className="space-y-4">
-                      {paginatedData.map((user) => (
-                        <UserListView key={user.id} user={user} />
-                      ))}
-                    </div>
-                  )} */}
                 </>
               ) : (
                 <div className="text-center py-16">

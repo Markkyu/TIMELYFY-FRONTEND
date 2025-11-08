@@ -40,6 +40,7 @@ import UploadConfirm from "./UploadConfirm";
 import ScheduleDetailsDialog from "./ScheduleDetailDialog";
 import RenderWhenPhase from "@components/RenderWhenPhase";
 import createPhaseQueryOptions from "@hooks/createPhaseQueryOptions";
+import API from "@api/axios";
 
 const timeHeader = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 
@@ -54,8 +55,6 @@ export default function SchedulerApp() {
   const college_group = college;
   const college_year = year;
   const college_sem = sem;
-
-  console.log(class_group);
 
   const navigate = useNavigate();
 
@@ -94,6 +93,7 @@ export default function SchedulerApp() {
 
   // newly plotted (temporary) state
   const [newSchedules, setNewSchedules] = useState([]);
+  const [expandedSchedules, setExpandedSchedules] = useState([]); // to simulate merging
 
   const queryClient = useQueryClient();
 
@@ -215,8 +215,6 @@ export default function SchedulerApp() {
   };
 
   const handleRemoveSchedule = (day, startTime) => {
-    // setSelectedCourse(null);
-
     // Find course at clicked slot
     const target = newSchedules.find(
       (s) => s.slot_day === day && s.slot_time === startTime
@@ -269,6 +267,8 @@ export default function SchedulerApp() {
 
   const handleAutoAllocate = async () => {
     // Filter the subjects based on the user
+    console.log(queueSubjects);
+
     const slots = queueSubjects
       .filter(
         (s) =>
@@ -369,9 +369,8 @@ export default function SchedulerApp() {
 
       onSuccess: () => {
         queryClient.invalidateQueries({
-          queryKey: ["courses"],
+          queryKey: ["courses", college_group, college_year, college_sem],
         });
-
         // queryClient.invalidateQueries({
         //   queryKey: ["schedules"],
         // });
@@ -404,6 +403,8 @@ export default function SchedulerApp() {
     });
 
   const conflictCheckB4Sched = async (newSchedules) => {
+    // console.log("conflic", newSchedules);
+
     try {
       const result = await checkSchedulesJS(newSchedules);
 
@@ -419,13 +420,77 @@ export default function SchedulerApp() {
   };
 
   // Create an upload to take the newSchedules and pass it to a check then the database
+  // conflictCheckB4Sched(newSchedules);
   const uploadScheduleToDatabase = async () => {
-    conflictCheckB4Sched(newSchedules);
+    // conflictCheckB4Sched(newSchedules);
+    try {
+      const mergeResponse = await API.get(
+        `${import.meta.env.VITE_API_URL}/api/schedules/merge-courses`
+      );
+      const { data: mergeCourses } = await mergeResponse;
+
+      // console.log(newSchedules);
+      // console.log(mergeCourses);
+
+      const mergeMap = new Map();
+
+      mergeCourses.forEach((merge) => {
+        if (!mergeMap.has(merge.course_origin)) {
+          mergeMap.set(merge.course_origin, []);
+        }
+        mergeMap.get(merge.course_origin).push(merge.merge_college);
+      });
+
+      const expandedSchedules = [];
+
+      for (const schedule of newSchedules) {
+        // Always add the original schedule
+        expandedSchedules.push(schedule);
+
+        // Check if this course has merged versions
+        const mergedColleges = mergeMap.get(schedule.course_id);
+
+        if (mergedColleges && mergedColleges.length > 0) {
+          // Create a copy for each merged college
+          mergedColleges.forEach((mergeCollege) => {
+            const mergedSchedule = {
+              ...schedule, // Copy everything
+              class_id: mergeCollege, // Just use merge_college directly (e.g., "BSCoE1")
+              slot_course: `${schedule.course_id}`, // Update slot_course
+            };
+
+            expandedSchedules.push(mergedSchedule);
+          });
+        }
+      }
+
+      // console.log("Original schedules:", newSchedules);
+      console.log("Expanded schedules:", expandedSchedules);
+      setExpandedSchedules(expandedSchedules);
+      conflictCheckB4Sched(expandedSchedules);
+    } catch (error) {
+      console.error("Error uploading schedules", error);
+      toastTrigger((prev) => prev + 1);
+      toastMessage("Error uploading schedules");
+      toastType("error");
+    }
+
+    // Now pass to conflict checker or upload
+    // conflictCheckB4Sched(expandedSchedules);
+    // for each new schedules, kung may 6 na schedules,
+    // hahanapin yung same course_id dun sa db tapos icocopy papaltan lang ang
+    // class id
+
+    // if may katulad sa new schedules => use the same sequence pero sa ibang class_id
   };
+
+  // const uploadScheduleToDatabase = async () => {
+  // };
 
   // upload for real
   const uploadForReal = () => {
-    uploadScheduleMutation(newSchedules);
+    // uploadScheduleMutation(newSchedules);
+    uploadScheduleMutation(expandedSchedules);
   };
 
   const handleResetTable = () => {
@@ -558,9 +623,10 @@ export default function SchedulerApp() {
           </p>
         </div>
 
+        <div className="w-[150px]"></div>
         {/* Course Navigation */}
-        <div className="flex flex-col text-sm">
-          <label
+        {/* <div className="flex flex-col text-sm"> */}
+        {/* <label
             htmlFor="course-colleges"
             className="text-gray-600 mb-1 font-medium"
           >
@@ -592,8 +658,8 @@ export default function SchedulerApp() {
                 </option>
               );
             })}
-          </select>
-        </div>
+          </select> */}
+        {/* </div> */}
       </header>
       <main className="flex flex-col gap-4 p-6">
         <div className="max-w-7xl 2xl:max-w-[1600px] mx-auto w-full flex flex-col 2xl:flex-row gap-4">
@@ -678,18 +744,6 @@ export default function SchedulerApp() {
         <hr className="my-6 border-gray-400" />
 
         {/* <RenderWhenPhase year={college_year} sem={college_sem}> */}
-
-        {phaseLoading ? null : isCurrentPhase ? (
-          <p className="text-center text-green-700 font-semibold">
-            You are currently in the active phase. You can remove locked
-            schedules below.
-          </p>
-        ) : (
-          <p className="text-center text-red-700 font-semibold">
-            You are not in the active phase. Removing locked schedules is
-            disabled.
-          </p>
-        )}
 
         <div className="w-full flex justify-center">
           <RemoveLockSchedules

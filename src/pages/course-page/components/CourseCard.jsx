@@ -199,6 +199,7 @@ export default function CourseCard({ course, collegeName, collegeMajor }) {
         open={mergeOpen}
         onClose={() => setMergeOpen(false)}
         courseCollege={course.course_college}
+        course={course}
       />
     </div>
   );
